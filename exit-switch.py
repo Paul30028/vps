@@ -54,13 +54,17 @@ DEFAULT_SMART_DOMAINS = [
     "domain:chatgpt.com",
     "domain:oaistatic.com",
     "domain:oaiusercontent.com",
-    "domain:auth0.com",
     "domain:claude.ai",
     "domain:claude.com",
     "domain:anthropic.com",
     "domain:gemini.google.com",
     "domain:aistudio.google.com",
     "domain:generativelanguage.googleapis.com",
+    # 开发/云服务（Neon 等）
+    "domain:neon.tech",
+    "domain:neon.com",
+    "domain:neon.new",
+    "domain:neon.build",
     # TikTok & 测速/IP核验
     "domain:tiktok.com",
     "domain:tiktokv.com",
@@ -369,6 +373,8 @@ def load_landing_conf() -> dict:
         cfg = json.load(f)
     if not cfg.get("custom_smart_domains"):
         cfg["smart_domains"] = list(DEFAULT_SMART_DOMAINS)
+    else:
+        cfg["smart_domains"] = normalize_domains(cfg.get("smart_domains", []))
     return cfg
 
 
@@ -521,16 +527,31 @@ def apply_mode(mode: str, dry_run: bool = False, delayed_restart: bool = False) 
 
 
 def normalize_domains(raw_list: list) -> list:
+    valid_prefixes = ("domain:", "full:", "keyword:", "regexp:", "geosite:")
     out = []
     for item in raw_list:
         s = str(item).strip().lower()
-        if not s:
+        if not s or s.startswith("#"):
             continue
-        if ":" not in s:
+        if s.startswith(("http://", "https://")):
+            host = (urllib.parse.urlparse(s).hostname or "").strip().strip(".")
+            if not host:
+                continue
+            s = f"domain:{host}"
+        elif s.startswith(valid_prefixes):
+            prefix, rest = s.split(":", 1)
+            rest = rest.strip().split("/")[0].strip()
+            if not rest:
+                continue
+            s = f"{prefix}:{rest}"
+        else:
+            s = s.split("/")[0].split(":")[0].lstrip("*.").strip(".")
+            if not s or " " in s:
+                continue
             s = f"domain:{s}"
         if s not in out:
             out.append(s)
-    return out or DEFAULT_SMART_DOMAINS
+    return out or list(DEFAULT_SMART_DOMAINS)
 
 
 def cmd_init(uri_arg: str = "") -> None:
@@ -701,7 +722,10 @@ def run_web_server() -> None:
                     cur = get_current_mode(load_xr_json())
                     if cur == "smart":
                         apply_mode("smart", delayed_restart=True)
-                    self._send_json(200, {"ok": True, "message": f"已保存 {len(lc['smart_domains'])} 条智能分流规则"})
+                        msg = f"已保存 {len(lc['smart_domains'])} 条智能分流规则并立即生效"
+                    else:
+                        msg = f"已保存 {len(lc['smart_domains'])} 条规则（当前为 {cur.upper()} 模式，点击上方「智能分流落地」即可生效）"
+                    self._send_json(200, {"ok": True, "message": msg})
                 except Exception as exc:
                     self._send_json(500, {"error": str(exc)})
                 return
