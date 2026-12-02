@@ -443,12 +443,20 @@ def apply_mode(mode: str, dry_run: bool = False, delayed_restart: bool = False) 
     panel_rules = []
     if web_enabled:
         base_outbounds.append(build_panel_outbound(web_port))
-        panel_rules.append(
-            {
-                "type": "field",
-                "domain": [f"full:{web_domain}"],
-                "outboundTag": "panel-local",
-            }
+        panel_rules.extend(
+            [
+                {
+                    "type": "field",
+                    "ip": ["1.1.1.1/32"],
+                    "port": str(web_port),
+                    "outboundTag": "panel-local",
+                },
+                {
+                    "type": "field",
+                    "domain": [f"full:{web_domain}"],
+                    "outboundTag": "panel-local",
+                },
+            ]
         )
 
     if mode == "off":
@@ -541,7 +549,8 @@ def cmd_status() -> None:
         print("已绑定落地机：未配置（请先运行 exit-switch init）")
     wc = load_web_conf()
     if wc.get("token"):
-        print(f"安全 Web 面板：http://{wc.get('domain', PANEL_DOMAIN)}/?token={wc['token']}")
+        wport = int(wc.get("port", PANEL_BIND_PORT))
+        print(f"安全 Web 面板：http://1.1.1.1:{wport}/?token={wc['token']}")
     if shutil.which("systemctl"):
         chk = subprocess.run(["systemctl", "is-active", "xr"], capture_output=True, text=True)
         print(f"本机 Xray 服务：{chk.stdout.strip() or 'unknown'}")
@@ -579,8 +588,8 @@ WantedBy=multi-user.target
     apply_mode(cur_mode)
 
     cprint("✅ 安全网页切换面板已安装并启动（仅监听 127.0.0.1，外网完全不可见）！", "green")
-    cprint(f"👉 挂上你的 LA 代理后，浏览器直接打开并收藏下方专属网址：", "cyan")
-    print(f"\nhttp://{PANEL_DOMAIN}/?token={token}\n")
+    cprint(f"👉 确认 v2rayN 连在 LA 节点（104.233.238.215）后，浏览器打开并收藏下方专属网址：", "cyan")
+    print(f"\nhttp://1.1.1.1:{PANEL_BIND_PORT}/?token={token}\n")
 
 
 def run_web_server() -> None:
