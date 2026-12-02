@@ -49,7 +49,7 @@ DEFAULT_SMART_DOMAINS = [
     "domain:googlevideo.com",
     "domain:ytimg.com",
     "domain:ggpht.com",
-    # AI (OpenAI / Claude / Gemini)
+    # AI (OpenAI / Claude / Google & Gemini 全家桶)
     "domain:openai.com",
     "domain:chatgpt.com",
     "domain:oaistatic.com",
@@ -57,9 +57,16 @@ DEFAULT_SMART_DOMAINS = [
     "domain:claude.ai",
     "domain:claude.com",
     "domain:anthropic.com",
-    "domain:gemini.google.com",
-    "domain:aistudio.google.com",
-    "domain:generativelanguage.googleapis.com",
+    "domain:google.com",
+    "domain:googleapis.com",
+    "domain:clients6.google.com",
+    "domain:googleusercontent.com",
+    "domain:gstatic.com",
+    "domain:labs.google",
+    "domain:deepmind.google",
+    "domain:deepmind.com",
+    "domain:withgoogle.com",
+    "domain:notebooklm.google",
     # 开发/云服务（Neon 等）
     "domain:neon.tech",
     "domain:neon.com",
@@ -147,6 +154,7 @@ HTML_TEMPLATE = """<!doctype html>
     <textarea id="domainsBox" spellcheck="false"></textarea>
     <div class="row">
       <button class="btn-sm" onclick="saveDomains()">💾 保存分流域名列表</button>
+      <button class="btn-sm" onclick="resetDomains()">♻️ 恢复默认规则</button>
       <button class="btn-sm" onclick="loadStatus()">🔄 刷新状态</button>
     </div>
   </div>
@@ -223,6 +231,21 @@ async function saveDomains() {
     else { setToast('✅ ' + d.message); setTimeout(loadStatus, 1200); }
   } catch (e) {
     setToast('保存完成，正在刷新状态...');
+    setTimeout(loadStatus, 1500);
+  }
+}
+
+async function resetDomains() {
+  setToast('正在恢复最新默认智能分流规则...');
+  try {
+    const r = await fetch('/api/domains?token=' + encodeURIComponent(TOKEN), {
+      method: 'POST', headers, body: JSON.stringify({ reset: true })
+    });
+    const d = await r.json();
+    if (!r.ok) { setToast('恢复失败：' + (d.error || r.status), true); }
+    else { setToast('✅ ' + d.message); setTimeout(loadStatus, 1200); }
+  } catch (e) {
+    setToast('已恢复默认规则，正在刷新状态...');
     setTimeout(loadStatus, 1500);
   }
 }
@@ -716,8 +739,12 @@ def run_web_server() -> None:
             if parsed.path == "/api/domains":
                 try:
                     lc = load_landing_conf()
-                    lc["smart_domains"] = normalize_domains(payload.get("domains", []))
-                    lc["custom_smart_domains"] = True
+                    if payload.get("reset"):
+                        lc["smart_domains"] = list(DEFAULT_SMART_DOMAINS)
+                        lc["custom_smart_domains"] = False
+                    else:
+                        lc["smart_domains"] = normalize_domains(payload.get("domains", []))
+                        lc["custom_smart_domains"] = True
                     write_secure_json(LANDING_CONF, lc)
                     cur = get_current_mode(load_xr_json())
                     if cur == "smart":
