@@ -341,7 +341,17 @@ def build_panel_outbound(port: int) -> dict:
     return {
         "tag": "panel-local",
         "protocol": "freedom",
-        "settings": {"redirect": f"{PANEL_BIND_HOST}:{port}"},
+        "settings": {
+            "redirect": f"{PANEL_BIND_HOST}:{port}",
+            "finalRules": [
+                {
+                    "action": "allow",
+                    "network": "tcp",
+                    "ip": [f"{PANEL_BIND_HOST}/32"],
+                    "port": str(port),
+                }
+            ],
+        },
     }
 
 
