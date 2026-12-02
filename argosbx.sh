@@ -820,18 +820,35 @@ warpsx() {
   [ -n "$v4" ] && v4_ok=true
   [ -n "$v6" ] && v6_ok=true
 
+  if [ "$use_warp_sb" != "yes" ]; then
+    if [ "$v4_ok" = true ] && [ "$v6_ok" = true ]; then
+      sbyx='prefer_ipv4'
+    elif [ "$v4_ok" = true ]; then
+      sbyx='ipv4_only'
+    elif [ "$v6_ok" = true ]; then
+      sbyx='ipv6_only'
+    else
+      sbyx='prefer_ipv4'
+    fi
+  else
+    if [ "$v4_ok" = true ] && [ "$v6_ok" = true ]; then
+      case "$warp" in *s4*) sbyx='prefer_ipv4' ;; *) sbyx='prefer_ipv6' ;; esac
+    elif [ "$v4_ok" = true ] && [ "$v6_ok" != true ]; then
+      case "$warp" in *s4*|x) sbyx='ipv4_only' ;; *) sbyx='prefer_ipv6' ;; esac
+    elif [ "$v4_ok" != true ] && [ "$v6_ok" = true ]; then
+      case "$warp" in *s6*|x) sbyx='ipv6_only' ;; *) sbyx='prefer_ipv4' ;; esac
+    else
+      sbyx='prefer_ipv4'
+    fi
+  fi
+
   if [ "$v4_ok" = true ] && [ "$v6_ok" = true ]; then
-    case "$warp" in *s4*) sbyx='prefer_ipv4' ;; *) sbyx='prefer_ipv6' ;; esac
     case "$warp" in *x4*) xryx='ForceIPv4v6' ;; *) xryx='ForceIPv6v4' ;; esac
   elif [ "$v4_ok" = true ] && [ "$v6_ok" != true ]; then
-    case "$warp" in *s4*|x) sbyx='ipv4_only' ;; *) sbyx='prefer_ipv6' ;; esac
     case "$warp" in *x4*) xryx='ForceIPv4' ;; *x*) xryx='ForceIPv6v4' ;; *) xryx='ForceIPv4v6' ;; esac
   elif [ "$v4_ok" != true ] && [ "$v6_ok" = true ]; then
-    case "$warp" in *s6*|x) sbyx='ipv6_only' ;; *) sbyx='prefer_ipv4' ;; esac
     case "$warp" in *x6*) xryx='ForceIPv6' ;; *x*) xryx='ForceIPv4v6' ;; *) xryx='ForceIPv6v4' ;; esac
   else
-    # 修复原版当外网探测暂时超时无 else 分支导致 sbyx / xryx 为空使双核启动崩溃的漏洞
-    sbyx='prefer_ipv4'
     xryx='ForceIPv4v6'
   fi
 
@@ -2066,12 +2083,12 @@ cip() {
   : > "${AGSBX_DIR}/jhsub.txt"
   chmod 600 "${AGSBX_DIR}/jhsub.txt"
 
-  uuid="$(tr -d '\r\n' < "${AGSBX_DIR}/uuid" 2>/dev/null)"
-  sxname="$(tr -d '\r\n' < "${AGSBX_DIR}/name" 2>/dev/null || true)"
+  uuid="$(cat "${AGSBX_DIR}/uuid" 2>/dev/null | tr -d '\r\n')"
+  sxname="$(cat "${AGSBX_DIR}/name" 2>/dev/null | tr -d '\r\n' || true)"
   local xvvmcdnym cdnip1 cdnip2
-  xvvmcdnym="$(tr -d '\r\n' < "${AGSBX_DIR}/cdnym" 2>/dev/null || true)"
-  cdnip1="$(tr -d '\r\n' < "${AGSBX_DIR}/cdnip1" 2>/dev/null || printf 'www.shopify.com')"
-  cdnip2="$(tr -d '\r\n' < "${AGSBX_DIR}/cdnip2" 2>/dev/null || printf '%s' "$cdnip1")"
+  xvvmcdnym="$(cat "${AGSBX_DIR}/cdnym" 2>/dev/null | tr -d '\r\n' || true)"
+  cdnip1="$(cat "${AGSBX_DIR}/cdnip1" 2>/dev/null | tr -d '\r\n')"
+  cdnip2="$(cat "${AGSBX_DIR}/cdnip2" 2>/dev/null | tr -d '\r\n')"
   [ -n "$cdnip1" ] || cdnip1="www.shopify.com"
   [ -n "$cdnip2" ] || cdnip2="$cdnip1"
 
@@ -2108,15 +2125,16 @@ cip() {
       ;;
   esac
 
-  ym_vl_re="$(tr -d ' \r\n' < "${AGSBX_DIR}/ym_vl_re" 2>/dev/null || printf 'apple.com')"
-  private_key_x="$(tr -d ' \r\n' < "${AGSBX_DIR}/xrk/private_key" 2>/dev/null || true)"
-  public_key_x="$(tr -d ' \r\n' < "${AGSBX_DIR}/xrk/public_key" 2>/dev/null || true)"
-  short_id_x="$(tr -d ' \r\n' < "${AGSBX_DIR}/xrk/short_id" 2>/dev/null || true)"
-  enkey="$(tr -d '\r\n' < "${AGSBX_DIR}/xrk/enkey" 2>/dev/null || true)"
-  private_key_s="$(tr -d ' \r\n' < "${AGSBX_DIR}/sbk/private_key" 2>/dev/null || true)"
-  public_key_s="$(tr -d ' \r\n' < "${AGSBX_DIR}/sbk/public_key" 2>/dev/null || true)"
-  short_id_s="$(tr -d ' \r\n' < "${AGSBX_DIR}/sbk/short_id" 2>/dev/null || true)"
-  sskey="$(tr -d '\r\n' < "${AGSBX_DIR}/sskey" 2>/dev/null || true)"
+  ym_vl_re="$(cat "${AGSBX_DIR}/ym_vl_re" 2>/dev/null | tr -d ' \r\n')"
+  [ -n "$ym_vl_re" ] || ym_vl_re="apple.com"
+  private_key_x="$(cat "${AGSBX_DIR}/xrk/private_key" 2>/dev/null | tr -d ' \r\n' || true)"
+  public_key_x="$(cat "${AGSBX_DIR}/xrk/public_key" 2>/dev/null | tr -d ' \r\n' || true)"
+  short_id_x="$(cat "${AGSBX_DIR}/xrk/short_id" 2>/dev/null | tr -d ' \r\n' || true)"
+  enkey="$(cat "${AGSBX_DIR}/xrk/enkey" 2>/dev/null | tr -d '\r\n' || true)"
+  private_key_s="$(cat "${AGSBX_DIR}/sbk/private_key" 2>/dev/null | tr -d ' \r\n' || true)"
+  public_key_s="$(cat "${AGSBX_DIR}/sbk/public_key" 2>/dev/null | tr -d ' \r\n' || true)"
+  short_id_s="$(cat "${AGSBX_DIR}/sbk/short_id" 2>/dev/null | tr -d ' \r\n' || true)"
+  sskey="$(cat "${AGSBX_DIR}/sskey" 2>/dev/null | tr -d '\r\n' || true)"
 
   local sb_nodes=() sb_tags=() cl_nodes=() cl_tags=()
   local tag remark enc_remark
